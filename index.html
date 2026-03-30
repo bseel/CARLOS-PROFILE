@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MC CARLOS | Official Platform</title>
+    
+    <style>
+        /* التنسيقات (بدون تغيير) */
+        :root { --main-color: #5865F2; --bg-dark: #050505; --gold: #FFD700; --glass: rgba(255, 255, 255, 0.05); --danger: #ff4444; }
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: crosshair !important; }
+        body { background-color: var(--bg-dark); color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100vh; display: flex; overflow: hidden; }
+        .main-wrapper { display: flex; width: 100%; height: 100vh; padding: 20px; gap: 20px; }
+        .right-section { flex: 1.3; background: var(--glass); backdrop-filter: blur(15px); border-radius: 25px; border: 1px solid rgba(255, 255, 255, 0.1); display: flex; flex-direction: column; }
+        .chat-header { padding: 20px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, 0.1); color: var(--main-color); font-weight: bold; }
+        #chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        .message { background: rgba(255, 255, 255, 0.03); padding: 12px; border-radius: 15px; border-right: 4px solid var(--main-color); display: flex; align-items: center; gap: 12px; }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--main-color); object-fit: cover; }
+        .delete-btn { background: none; border: none; color: var(--danger); font-size: 20px; cursor: pointer !important; margin-right: auto; opacity: 0.5; }
+        .left-section { flex: 0.7; display: flex; justify-content: center; align-items: center; }
+        .profile-card { background: #111; padding: 50px 30px; border-radius: 40px; border: 1px solid var(--gold); text-align: center; width: 100%; }
+        .discord-btn { background: var(--main-color); color: white; text-decoration: none; padding: 15px 35px; border-radius: 15px; font-weight: bold; border: none; cursor: pointer !important; }
+        .input-box { padding: 20px; background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; gap: 10px; }
+        .input-box input { flex: 1; background: #000; border: 1px solid #333; padding: 15px; border-radius: 12px; color: white; outline: none; }
+    </style>
+</head>
+<body>
+
+    <div class="main-wrapper">
+        <div class="right-section">
+            <div class="chat-header">GENERAL CHAT</div>
+            <div id="chat-messages"></div>
+            <div class="input-box" id="input-area">
+                <p style="color:#666; width:100%; text-align:center;">يجب تسجيل الدخول بالديسكورد للمشاركة</p>
+            </div>
+        </div>
+
+        <div class="left-section">
+            <div class="profile-card">
+                <h1 style="font-size: 3.5rem; margin-bottom: 20px;">MC CARLOS</h1>
+                <div id="user-display">
+                    <button class="discord-btn" onclick="loginWithDiscord()">Login with Discord</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CLIENT_ID = '1487953291030823014';
+        const OWNER_ID = '1157089566520524900'; 
+        
+        // تعديل مهم: استخراج الرابط الحالي بدقة
+        const CURRENT_URL = window.location.origin + window.location.pathname;
+        const REDIRECT_URI = encodeURIComponent(CURRENT_URL);
+
+        function loginWithDiscord() {
+            window.location.href = `https://discord.com/api/oauth2/authorize?client_id=${CLIENT_ID}&redirect_uri=${REDIRECT_URI}&response_type=token&scope=identify`;
+        }
+
+        window.onload = () => {
+            loadSavedMessages();
+
+            // التحقق أولاً: هل المستخدم مسجل دخول "أصلاً" في الذاكرة؟
+            const savedUser = localStorage.getItem('mc_user');
+            const params = new URLSearchParams(window.location.hash.slice(1));
+            const token = params.get('access_token');
+
+            if (savedUser) {
+                // إذا كان موجود، افتحه فوراً ولا تسأل ديسكورد
+                renderUI(JSON.parse(savedUser));
+                if (token) history.replaceState(null, null, ' '); // مسح التوكن من الرابط
+            } 
+            else if (token) {
+                // إذا لم يكن موجوداً ولكن التوكن موجود (أول مرة تسجيل)
+                fetch('https://discord.com/api/users/@me', {
+                    headers: { authorization: `Bearer ${token}` }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.id) {
+                        const user = {
+                            id: data.id,
+                            name: data.username,
+                            pfp: `https://cdn.discordapp.com/avatars/${data.id}/${data.avatar}.png`
+                        };
+                        localStorage.setItem('mc_user', JSON.stringify(user));
+                        renderUI(user);
+                        history.replaceState(null, null, ' '); 
+                    }
+                });
+            }
+        };
+
+        function renderUI(user) {
+            document.getElementById('user-display').innerHTML = `
+                <img src="${user.pfp}" style="width:110px; height:110px; border-radius:50%; border:3px solid var(--gold); margin-bottom:15px; object-fit:cover;">
+                <h2 style="margin-bottom:10px;">${user.name}</h2>
+                <button onclick="logout()" style="color:#ff4444; background:none; border:none; cursor:pointer;">Logout</button>
+            `;
+            
+            document.getElementById('input-area').innerHTML = `
+                <input type="text" id="msg-input" placeholder="اكتب رسالتك يا ${user.name}...">
+                <button onclick="sendMessage()" style="background:var(--main-color); border:none; color:white; padding:0 25px; border-radius:12px; cursor:pointer !important;">إرسال</button>
+            `;
+
+            document.getElementById('msg-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+        }
+
+        function loadSavedMessages() {
+            const history = JSON.parse(localStorage.getItem('mc_chat_history')) || [];
+            const chat = document.getElementById('chat-messages');
+            chat.innerHTML = "";
+            history.forEach((msg, idx) => {
+                const currentUser = JSON.parse(localStorage.getItem('mc_user'));
+                const msgDiv = document.createElement('div');
+                msgDiv.className = 'message';
+                msgDiv.innerHTML = `
+                    <img src="${msg.pfp}" class="avatar">
+                    <div><b style="color:var(--main-color); font-size:13px;">${msg.name}</b><br><span>${msg.text}</span></div>
+                    ${(currentUser && currentUser.id === OWNER_ID) ? `<button class="delete-btn" onclick="deleteMessage(${idx})">×</button>` : ''}
+                `;
+                chat.appendChild(msgDiv);
+            });
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('msg-input');
+            const user = JSON.parse(localStorage.getItem('mc_user'));
+            if (input.value.trim() && user) {
+                const history = JSON.parse(localStorage.getItem('mc_chat_history')) || [];
+                history.push({ name: user.name, pfp: user.pfp, text: input.value, userId: user.id });
+                localStorage.setItem('mc_chat_history', JSON.stringify(history));
+                loadSavedMessages();
+                input.value = "";
+            }
+        }
+
+        function deleteMessage(index) {
+            let history = JSON.parse(localStorage.getItem('mc_chat_history')) || [];
+            history.splice(index, 1);
+            localStorage.setItem('mc_chat_history', JSON.stringify(history));
+            loadSavedMessages();
+        }
+
+        function logout() {
+            localStorage.removeItem('mc_user');
+            location.reload();
+        }
+    </script>
+</body>
+</html>
